@@ -1,8 +1,22 @@
 <?php
 
 // Exercise the Reader/State interpreters with the actual Free continuation tree.
+$freeCandidates = array_merge(
+    glob(dirname(__DIR__) . '/.spago/p/free-*/src/Control/Monad/Free.php') ?: [],
+    [dirname(__DIR__, 2) . '/phpurs-free/src/Control/Monad/Free.php'],
+);
+$freePath = null;
+foreach ($freeCandidates as $candidate) {
+    if (is_file($candidate)) {
+        $freePath = $candidate;
+        break;
+    }
+}
+if ($freePath === null) {
+    throw new Exception('Unable to locate Control/Monad/Free.php');
+}
 $exports = [];
-$free = require dirname(__DIR__, 2) . '/phpurs-free/src/Control/Monad/Free.php';
+$free = require $freePath;
 $exports = [];
 $reader = require dirname(__DIR__) . '/src/Run/Reader.php';
 $exports = [];

@@ -2,6 +2,7 @@
 
 // Exercise the Reader/State interpreters with the actual Free continuation tree.
 $freeCandidates = array_merge(
+    glob(dirname(__DIR__) . '/.spago/p/free/*/src/Control/Monad/Free.php') ?: [],
     glob(dirname(__DIR__) . '/.spago/p/free-*/src/Control/Monad/Free.php') ?: [],
     [dirname(__DIR__, 2) . '/phpurs-free/src/Control/Monad/Free.php'],
 );

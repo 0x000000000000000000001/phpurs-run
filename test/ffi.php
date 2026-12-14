@@ -1,4 +1,5 @@
 <?php
+declare(strict_types=1);
 
 // Exercise the Reader/State interpreters with the actual Free continuation tree.
 $freeCandidates = array_merge(
@@ -16,15 +17,13 @@ foreach ($freeCandidates as $candidate) {
 if ($freePath === null) {
     throw new Exception('Unable to locate Control/Monad/Free.php');
 }
-$exports = [];
-$free = require $freePath;
-$exports = [];
-$reader = require dirname(__DIR__) . '/src/Run/Reader.php';
-$exports = [];
-$state = require dirname(__DIR__) . '/src/Run/State.php';
+
+require_once $freePath;
+require_once dirname(__DIR__) . '/src/Run/Reader.php';
+require_once dirname(__DIR__) . '/src/Run/State.php';
 
 $checks = 0;
-function same($label, $expected, $actual)
+function same(string $label, mixed $expected, mixed $actual): void
 {
     global $checks;
     if ($expected !== $actual) {
@@ -39,39 +38,39 @@ function same($label, $expected, $actual)
     $checks++;
 }
 
-$pure = $free['pureImpl'];
-$bind = $free['bindImpl'];
-$lift = $free['liftF'];
-$bindCurried = fn($computation) => fn($continuation) => $bind($computation, $continuation);
-$mapVariant = fn($map) => fn($variant) => (object) [
+$pure = \Control\Monad\Free\pureImpl(...);
+$bind = \Control\Monad\Free\bindImpl(...);
+$lift = \Control\Monad\Free\liftF(...);
+$bindCurried = static fn(object $computation) => static fn(callable $continuation) => $bind($computation, $continuation);
+$mapVariant = static fn(callable $map) => static fn(object $variant) => (object) [
     'type' => $variant->type,
-    'value' => fn($reply) => $map(($variant->value)($reply)),
+    'value' => static fn(mixed $reply) => $map(($variant->value)($reply)),
 ];
-$runReader = fn($computation) => $reader['runReaderAtImpl'](
-    $free['bindNodeClass'],
-    $free['bindLeafClass'],
-    $free['freeObjClass'],
+$runReader = static fn(object $computation) => \Run\Reader\runReaderAtImpl(
+    \Control\Monad\Free\bindNodeClass,
+    \Control\Monad\Free\bindLeafClass,
+    \Control\Monad\Free\freeObjClass,
     $bindCurried,
     $mapVariant,
     'reader',
     10,
     $computation,
 );
-$ask = fn() => $lift((object) ['type' => 'reader', 'value' => fn($environment) => $environment]);
+$ask = static fn() => $lift((object) ['type' => 'reader', 'value' => static fn(mixed $environment) => $environment]);
 
 // A continuation returning Pure must retain the rest of the bind tree.
 $computation = $bind(
-    $bind($pure(1), fn($value) => $pure($value + 1)),
-    fn($value) => $pure($value * 10),
+    $bind($pure(1), static fn(int $value) => $pure($value + 1)),
+    static fn(int $value) => $pure($value * 10),
 );
 same('Reader pure chain', 20, $runReader($computation)->valueOrFa);
-$stateResult = $state['runStateAtImpl'](
-    $free['bindNodeClass'],
-    $free['bindLeafClass'],
-    $free['freeObjClass'],
+$stateResult = \Run\State\runStateAtImpl(
+    \Control\Monad\Free\bindNodeClass,
+    \Control\Monad\Free\bindLeafClass,
+    \Control\Monad\Free\freeObjClass,
     $bindCurried,
     $mapVariant,
-    fn($state) => fn($value) => [$state, $value],
+    static fn(mixed $state) => static fn(mixed $value) => [$state, $value],
     'state',
     10,
     $computation,
@@ -79,13 +78,13 @@ $stateResult = $state['runStateAtImpl'](
 same('State pure chain', [10, 20], $stateResult->valueOrFa);
 
 // Reader effects still resume the pending continuation after reading the environment.
-$computation = $bind($bind($pure(1), fn() => $ask()), fn($value) => $pure($value * 2));
+$computation = $bind($bind($pure(1), static fn() => $ask()), static fn(int $value) => $pure($value * 2));
 same('Reader effect in a chain', 20, $runReader($computation)->valueOrFa);
 
 // Inner continuations run before the pending outer continuation.
 $computation = $bind(
-    $bind($pure(1), fn($value) => $bind($pure($value + 1), fn($next) => $pure($next * 3))),
-    fn($value) => $pure($value + 4),
+    $bind($pure(1), static fn(int $value) => $bind($pure($value + 1), static fn(int $next) => $pure($next * 3))),
+    static fn(int $value) => $pure($value + 4),
 );
 same('Reader nested continuation tree', 10, $runReader($computation)->valueOrFa);
 
@@ -93,21 +92,21 @@ same('Reader nested continuation tree', 10, $runReader($computation)->valueOrFa)
 $computation = $bind(
     $bind(
         $pure(1),
-        fn($value) => $lift(
+        static fn(int $value) => $lift(
             (object) [
                 'type' => 'external',
-                'value' => fn($reply) => $value + $reply,
+                'value' => static fn(int $reply) => $value + $reply,
             ],
         ),
     ),
-    fn($value) => $bind($ask(), fn($environment) => $pure($value + $environment)),
+    static fn(int $value) => $bind($ask(), static fn(int $environment) => $pure($value + $environment)),
 );
 $current = $runReader($computation);
 $handledEffects = [];
 while (true) {
-    $step = $free['resumePrime'](
-        fn($variant) => fn($continuation) => ['effect', $variant, $continuation],
-        fn($value) => ['pure', $value],
+    $step = \Control\Monad\Free\resumePrime(
+        static fn(object $variant) => static fn(callable $continuation) => ['effect', $variant, $continuation],
+        static fn(mixed $value) => ['pure', $value],
         $current,
     );
     if ($step[0] === 'pure') {
